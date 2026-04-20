@@ -1,14 +1,14 @@
 'use client'
 
-import { useEffect, useCallback } from 'react'
-import type { TaskStatus } from '@/types/database'
-import { TASK_STATUS_ORDER } from '@/types/database'
+import { useEffect } from 'react'
 
-interface KeyboardShortcutsOptions {
-  onOpenCreateTask?: () => void
-  onOpenShortcutsDialog?: () => void
-  onFocusSearch?: () => void
-  onSwitchColumn?: (column: TaskStatus) => void
+export interface Shortcut {
+  key: string
+  meta?: boolean
+  ctrl?: boolean
+  alt?: boolean
+  when?: () => boolean
+  handler: (e: KeyboardEvent) => void
 }
 
 function isTyping(e: KeyboardEvent): boolean {
@@ -18,54 +18,33 @@ function isTyping(e: KeyboardEvent): boolean {
   return false
 }
 
-export function useKeyboardShortcuts({
-  onOpenCreateTask,
-  onOpenShortcutsDialog,
-  onFocusSearch,
-  onSwitchColumn,
-}: KeyboardShortcutsOptions) {
-  const handleKeyDown = useCallback(
-    (e: KeyboardEvent) => {
-      // Don't fire shortcuts when typing in inputs
+function matchesModifiers(shortcut: Shortcut, e: KeyboardEvent): boolean {
+  return (
+    !!shortcut.meta === e.metaKey &&
+    !!shortcut.ctrl === e.ctrlKey &&
+    !!shortcut.alt === e.altKey
+  )
+}
+
+export function useKeyboardShortcuts(shortcuts: Shortcut[]) {
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing) return
       if (isTyping(e)) return
 
-      // Don't fire when modifier keys are held (allow browser/OS shortcuts)
-      if (e.ctrlKey || e.metaKey || e.altKey) return
-
-      switch (e.key) {
-        case '/':
-          e.preventDefault()
-          onFocusSearch?.()
-          break
-        case 'n':
-          e.preventDefault()
-          onOpenCreateTask?.()
-          break
-        case '?':
-          e.preventDefault()
-          onOpenShortcutsDialog?.()
-          break
-        case '1':
-        case '2':
-        case '3':
-        case '4': {
-          const index = parseInt(e.key) - 1
-          const column = TASK_STATUS_ORDER[index]
-          if (column) {
-            e.preventDefault()
-            onSwitchColumn?.(column)
-          }
-          break
-        }
+      for (const shortcut of shortcuts) {
+        if (shortcut.key !== e.key) continue
+        if (!matchesModifiers(shortcut, e)) continue
+        if (shortcut.when && !shortcut.when()) continue
+        e.preventDefault()
+        shortcut.handler(e)
+        return
       }
-    },
-    [onOpenCreateTask, onOpenShortcutsDialog, onFocusSearch, onSwitchColumn]
-  )
+    }
 
-  useEffect(() => {
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [handleKeyDown])
+  }, [shortcuts])
 }
 
 export const KEYBOARD_SHORTCUTS = [

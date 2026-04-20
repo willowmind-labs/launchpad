@@ -17,7 +17,7 @@ import { TaskSearch, filterTasks, highlightMatch } from './task-search'
 import type { TaskFilters } from './task-search'
 import { MobileColumnTabs } from './mobile-column-tabs'
 import { KeyboardShortcutsDialog } from './keyboard-shortcuts-dialog'
-import { useKeyboardShortcuts } from '@/hooks/use-keyboard-shortcuts'
+import { useKeyboardShortcuts, type Shortcut } from '@/hooks/use-keyboard-shortcuts'
 import type { Task, TaskStatus, TaskPriority, Profile, MemberRole } from '@/types/database'
 import { TASK_STATUS_LABELS, TASK_STATUS_ORDER } from '@/types/database'
 import { cn } from '@/lib/utils'
@@ -90,12 +90,20 @@ export function KanbanBoardLive({ tasks: initialTasks, projectId, projectName, p
   const [createOpen, setCreateOpen] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
 
-  useKeyboardShortcuts({
-    onFocusSearch: () => window.dispatchEvent(new Event('launchpad:focus-search')),
-    onOpenCreateTask: canEdit ? () => setCreateOpen(true) : undefined,
-    onOpenShortcutsDialog: () => setShortcutsOpen(true),
-    onSwitchColumn: setMobileColumn,
-  })
+  const shortcuts = useMemo<Shortcut[]>(() => {
+    const list: Shortcut[] = [
+      { key: '/', handler: () => window.dispatchEvent(new Event('launchpad:focus-search')) },
+      { key: '?', handler: () => setShortcutsOpen(true) },
+    ]
+    if (canEdit) {
+      list.push({ key: 'n', handler: () => setCreateOpen(true) })
+    }
+    TASK_STATUS_ORDER.forEach((status, i) => {
+      list.push({ key: String(i + 1), handler: () => setMobileColumn(status) })
+    })
+    return list
+  }, [canEdit])
+  useKeyboardShortcuts(shortcuts)
   const router = useRouter()
   const supabase = createClient()
   const tasksBeforeDrag = useRef<TaskWithAssignee[]>(tasks)
